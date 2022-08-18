@@ -2,21 +2,20 @@ rainwater Vignette
 ================
 Ricardo Ochoa, Socorro Roman, Emiliano Sosa
 
-## rainwater package
+In this vignette we will assume that you have successfully installed the
+*rainwater* package. If you have not, please visit the *rainwater*
+[quick start guide](https://github.com/ricardoochoa/rainwater/wiki).
 
-This package was developed to assist in the planning and design stages
-of rain harvesting systems. Its objective is to serve as support in the
-technical analysis and basic calculations of rain harvesting systems.
+# Libraries
 
-## Installation and loading
-
-You can install the package via devtools. Once that it is installed,
-just call the package.
+In the following examples, we will use the rainwater package and a few
+additional packages for plotting (*ggplot2*) and for data processing
+(*tidyr* and *dplyr*).
 
 ``` r
-# library(devtools)
-# install_github("ricardoochoa/rainwater")
 library(rainwater)
+library(ggplot2)
+library(tidyr)
 ```
 
 ## Data
@@ -26,38 +25,65 @@ one of the package data frames for Palembang City, Indonesia.
 
 ``` r
 data(palembang)
-head(palembang)
 ```
 
-    ##   month day PRCP_mm       date
-    ## 1     1   1   0.000 2020-01-01
-    ## 2     1   2   0.000 2020-01-02
-    ## 3     1   3   1.016 2020-01-03
-    ## 4     1   4   0.000 2020-01-04
-    ## 5     1   5   7.874 2020-01-05
-    ## 6     1   6   2.032 2020-01-06
+The first lines of the *palembang* data frame looks like this:
 
-Let’s explore the data:
+| month | day | PRCP_mm | date       |
+|------:|----:|--------:|:-----------|
+|     1 |   1 |   0.000 | 2020-01-01 |
+|     1 |   2 |   0.000 | 2020-01-02 |
+|     1 |   3 |   1.016 | 2020-01-03 |
+|     1 |   4 |   0.000 | 2020-01-04 |
+|     1 |   5 |   7.874 | 2020-01-05 |
+|     1 |   6 |   2.032 | 2020-01-06 |
+
+Let’s explore the data. We will start with a plot of daily
+precipitation.
 
 ``` r
-plot(x = palembang$date, y = palembang$PRCP_mm, 
-     type ="l", main = "Precipitation in Palembang (2020)", 
-     xlab = "", ylab = "Precipitation [mm]", col = "darkcyan") 
+ggplot(data = palembang, aes(x = date, y = PRCP_mm)) +
+  geom_path(col = "darkcyan") +
+  xlab(NULL) + ylab("precipitation [mm]") +
+  labs(title = "Daily precipitation in Palembang, Indonesia", 
+       caption = "Source: Data retrieved from NOAA Integrated Surface Station Database, 2020.")
 ```
 
-![](Vignette_files/figure-gfm/unnamed-chunk-2-1.png)<!-- -->
+![](Vignette_files/figure-gfm/unnamed-chunk-4-1.png)<!-- -->
+
+We can also make a monthly summary.
+
+``` r
+ggplot(data = aggregate(PRCP_mm~month, FUN = sum, data = palembang), 
+       aes(x = month, y = PRCP_mm)) +
+  geom_bar(fill = "darkcyan", stat = "identity") +
+  xlab(NULL) + ylab("precipitation [mm]") +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  labs(title = "Monthly precipitation in Palembang, Indonesia", 
+       caption = "Source: Data retrieved from NOAA Integrated Surface Station Database, 2020.")
+```
+
+![](Vignette_files/figure-gfm/unnamed-chunk-5-1.png)<!-- -->
 
 ## Evaluate the system potential
 
 In this example, we will estimate the rainwater harvesting potential for
 a housing unit in Palembang. We will consider that the catchment area is
-100 square meters and that the water storage capacity is 600 liters.
+80 square meters, that the water storage capacity is 1200 liters, and
+that 15% of the water is lost during the filtration process (i.e. filter
+coefficient is 0.85).
 
 ``` r
-r <- rhp(p = palembang$PRCP_mm, area = 100, tank.size = 600)
+r <- rhp(p = palembang$PRCP_mm,     # mm
+         users = 3.7,               # persons
+         use = 150,                 # liters / person / day
+         filter.coefficient = 0.85, # dimensionless
+         area = 80,                 # square meters
+         tank.size = 1200           # liters
+         ) 
 ```
 
-Summarize the results
+Summarize the results.
 
 ``` r
 s <- summarize_rh(r, "2020")
@@ -67,17 +93,23 @@ Next, we will take a look at the graphical summary. As can be seen from
 the plot, most of the water demand can be solved with rainwater.
 
 ``` r
-with(s$monthly_summary, { 
-     barplot(names=month, height=demand, col = "white", 
-             xlab = "month", ylab = "liters / household / month")
-     barplot(names=month, height=supply, col = "darkcyan", 
-             add = T)
-     legend("bottomleft", inset=.05, legend=c("deficit", "supply"),
-            fill=c("white", "darkcyan"), cex=0.8)
-  })
+temp <- 
+  gather(data = s$monthly_summary[c("month", "supply", "demand")], 
+         key = variable, 
+         value = value,
+         supply, demand)
+
+ggplot(data=temp, aes(x = month, y = value, colour = variable)) +
+  geom_path() +  geom_point() +
+  xlab(NULL) + ylim(0, max(temp$value)) +
+  scale_color_manual(values = c("black", "darkcyan"), name = "") +
+  scale_x_continuous(breaks = 1:12, labels = month.abb) +
+  ylab("water volume [L]") +
+    labs(title = "Water demand vs rainwater supply", 
+       caption = "Source: Data retrieved from NOAA Integrated Surface Station Database, 2020.")
 ```
 
-![](Vignette_files/figure-gfm/unnamed-chunk-5-1.png)<!-- -->
+![](Vignette_files/figure-gfm/unnamed-chunk-8-1.png)<!-- -->
 
 Next, we will print the percentage of the water demand can be covered
 with rain:
@@ -86,7 +118,7 @@ with rain:
 s$rain_percentage
 ```
 
-    ## [1] "75 %"
+    ## [1] "43 %"
 
 Now let’s find the total rainwater usage in liters in the given year:
 
@@ -94,7 +126,7 @@ Now let’s find the total rainwater usage in liters in the given year:
 s$rain_volume
 ```
 
-    ## [1] "54,735  L/year"
+    ## [1] "87,136  L/year"
 
 Now we will repeat all calculations for different tank capacities. We
 will try 600, 1000, 2000, 3000, and 4000 liters. For this calculation we
@@ -103,17 +135,24 @@ will use the *rho* function (rainwater harvesting optimization).
 ``` r
 R <- rho(p = palembang$PRCP_mm, area = 100, tank.size = c(600, 1000, 2000, 3000, 4000, 5000, 6000))
 S <- summarize_rh(R)
-S
 ```
 
-    ##   tank.size   supply demand percentage
-    ## 1       600 54735.06  73200   74.77467
-    ## 2      1000 61467.74  73200   83.97233
-    ## 3      2000 69711.30  73200   95.23401
-    ## 4      3000 71968.50  73200   98.31762
-    ## 5      4000 72968.50  73200   99.68374
-    ## 6      5000 73200.00  73200  100.00000
-    ## 7      6000 73200.00  73200  100.00000
+Please note that the *summarize_rh* function works with outputs from
+*rhp* or *rho* as well. The difference is that that the output from
+*rhp* is a list (including a monthly summary, an annual self-sufficiency
+percentage, and an annual volume of rainwater); while the output from
+*rho* is a data frame with the self-sufficiency percentage for each tank
+size provided. The output from S looks like this:
+
+| tank.size | supply | demand | percentage |
+|----------:|-------:|-------:|-----------:|
+|       600 |  54735 |  73200 |         75 |
+|      1000 |  61468 |  73200 |         84 |
+|      2000 |  69711 |  73200 |         95 |
+|      3000 |  71968 |  73200 |         98 |
+|      4000 |  72968 |  73200 |        100 |
+|      5000 |  73200 |  73200 |        100 |
+|      6000 |  73200 |  73200 |        100 |
 
 As can be seen from the table, a tank with a capacity higher than 3000
 liters results in nearly full self-sufficiency (\>98%). A tank with 6000
@@ -123,10 +162,13 @@ additional benefits.
 Finally, we can plot the results to explain the optimal tank capacity.
 
 ``` r
-plot(x = S$tank.size, y = S$percentage, 
-     type = "b", col = "darkcyan", 
-     xlab = "tank capacity [L]", 
-     ylab = "self-sufficiency [%]")
+ggplot(data = S, aes(x = tank.size, y = percentage)) +
+  geom_line(colour = "darkcyan") +
+  geom_point(colour = "darkcyan") + 
+  xlab("tank capacity [L]") +
+  ylab("self-sufficiency [%]") +
+  labs(title = "Annual self-sufficiency vs tank capacity", 
+       caption = "Source: Data retrieved from NOAA Integrated Surface Station Database, 2020.")
 ```
 
-![](Vignette_files/figure-gfm/unnamed-chunk-9-1.png)<!-- -->
+![](Vignette_files/figure-gfm/unnamed-chunk-13-1.png)<!-- -->
