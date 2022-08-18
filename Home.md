@@ -5,18 +5,22 @@ This package was developed to assist in the planning and design stages of rain h
 
 # Installation
 You can install the package via `devtools`. 
-```
+```r
 # library(devtools)
 # install_github("ricardoochoa/rainwater")
 ```
 
 # Loading
 Once the rainwater package is installed, just call the package.
-`library(rainwater)`
+```r
+library(rainwater)
+```
 
 # Data
 You can load your own precipitation data. In this example we will use one of the package data frames for Palembang City, Indonesia.
 
-`data(palembang)`
-`head(palembang)`
+```r
+data(palembang)
+head(Palembang)
+```
 
