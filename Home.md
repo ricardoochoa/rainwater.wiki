@@ -5,8 +5,10 @@ This package was developed to assist in the planning and design stages of rain h
 
 # Installation
 You can install the package via `devtools`. 
-`# library(devtools)`
-`# install_github("ricardoochoa/rainwater")`
+```
+# library(devtools)
+# install_github("ricardoochoa/rainwater")
+```
 
 # Loading
 Once the rainwater package is installed, just call the package.
