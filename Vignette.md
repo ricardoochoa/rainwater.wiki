@@ -1,4 +1,4 @@
-rainwater Vignette
+rainwater package
 ================
 Ricardo Ochoa, Socorro Roman, Emiliano Sosa
 
